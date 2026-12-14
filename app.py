@@ -18,21 +18,29 @@ st.divider()
 
 # ---------------- SIDEBAR ----------------
 
+
 with st.sidebar:
     st.header("⚙️ Settings")
 
-groq_api_key = st.text_input(
-    "Groq API Key",
-    type="password",
-    value=os.getenv("GROQ_API_KEY", "")
+    groq_api_key = st.text_input(
+        "Groq API Key",
+        type="password",
+        value=os.getenv("GROQ_API_KEY", "")
     )
 
     model = st.selectbox(
-        "AI Model",
-        ["gpt-4o-mini", "gpt-4o"]
+        "Groq AI Model",
+        [
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b"
+        ],
+        index=0
     )
 
-    st.info("Your API key is used to generate your study pack.")
+    st.info(
+        "Your API key is used to generate your study pack."
+    )
+
 
 # ---------------- USER INPUT ----------------
 
