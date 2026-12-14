@@ -21,10 +21,10 @@ st.divider()
 with st.sidebar:
     st.header("⚙️ Settings")
 
-    api_key = st.text_input(
-        "OpenAI API Key",
-        type="password",
-        value=os.getenv("OPENAI_API_KEY", "")
+groq_api_key = st.text_input(
+    "Groq API Key",
+    type="password",
+    value=os.getenv("GROQ_API_KEY", "")
     )
 
     model = st.selectbox(
