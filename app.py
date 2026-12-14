@@ -129,7 +129,7 @@ if generate:
             try:
 
                 result = run_study_workflow(
-                    api_key=api_key,
+                    api_key=groq_api_key,
                     model=model,
                     topic=topic,
                     uploaded_file=uploaded_file,
