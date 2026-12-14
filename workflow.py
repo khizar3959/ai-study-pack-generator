@@ -1,6 +1,7 @@
 
 import json
 from io import BytesIO
+
 from openai import OpenAI
 from pypdf import PdfReader
 from docx import Document
@@ -8,7 +9,9 @@ from docx import Document
 from prompts import STUDY_PACK_PROMPT
 
 
-# ---------------- DOCUMENT EXTRACTION ----------------
+# ==========================================
+# STEP 1: DOCUMENT TEXT EXTRACTION
+# ==========================================
 
 def extract_document_text(uploaded_file):
 
@@ -35,7 +38,10 @@ def extract_document_text(uploaded_file):
 
     elif file_name.endswith(".txt"):
 
-        text = file_bytes.decode("utf-8", errors="replace")
+        text = file_bytes.decode(
+            "utf-8",
+            errors="replace"
+        )
 
     else:
         raise ValueError("Unsupported file format.")
@@ -45,10 +51,13 @@ def extract_document_text(uploaded_file):
             "No readable text found in the uploaded document."
         )
 
+    # Limit input size to avoid excessive token usage
     return text[:25000]
 
 
-# ---------------- AI GENERATION ----------------
+# ==========================================
+# STEP 2: GENERATE STUDY PACK USING GROQ
+# ==========================================
 
 def generate_study_pack(
     api_key,
@@ -60,17 +69,35 @@ def generate_study_pack(
     additional_instructions
 ):
 
-    client = OpenAI(api_key=api_key)
-
-    prompt = STUDY_PACK_PROMPT.format(
-        difficulty=difficulty,
-        flashcard_count=flashcard_count,
-        quiz_count=quiz_count,
-        additional_instructions=additional_instructions or "None"
+    # Groq API client (OpenAI-compatible)
+    client = OpenAI(
+        api_key=api_key,
+        base_url="https://api.groq.com/openai/v1"
     )
 
+    # Prepare AI instructions
+    prompt = (
+        STUDY_PACK_PROMPT
+        .replace("{difficulty}", difficulty)
+        .replace(
+            "{flashcard_count}",
+            str(flashcard_count)
+        )
+        .replace(
+            "{quiz_count}",
+            str(quiz_count)
+        )
+        .replace(
+            "{additional_instructions}",
+            additional_instructions or "None"
+        )
+    )
+
+    # Call Groq API
     response = client.chat.completions.create(
+
         model=model,
+
         messages=[
             {
                 "role": "system",
@@ -79,22 +106,40 @@ def generate_study_pack(
             {
                 "role": "user",
                 "content": (
-                    "Create a study pack using this study material:\n\n"
+                    "Create a study pack using the following "
+                    "study material:\n\n"
                     + source_text
                 )
             }
         ],
-        response_format={"type": "json_object"},
-        temperature=0.5
+
+        response_format={
+            "type": "json_object"
+        },
+
+        temperature=0.5,
+
+        max_tokens=8000
     )
 
+    # Extract AI response
     content = response.choices[0].message.content
 
     if not content:
-        raise ValueError("AI returned an empty response.")
+        raise ValueError(
+            "Groq returned an empty response."
+        )
 
-    result = json.loads(content)
+    # Convert JSON response into Python dictionary
+    try:
+        result = json.loads(content)
 
+    except json.JSONDecodeError:
+        raise ValueError(
+            "AI returned invalid JSON. Please try again."
+        )
+
+    # Validate response structure
     required_keys = [
         "overview",
         "summary",
@@ -105,15 +150,19 @@ def generate_study_pack(
     ]
 
     for key in required_keys:
+
         if key not in result:
             raise ValueError(
-                f"AI response is missing required section: {key}"
+                f"AI response is missing section: {key}"
             )
 
+    # Return generated study pack
     return result
 
 
-# ---------------- MAIN WORKFLOW ----------------
+# ==========================================
+# STEP 3: MAIN AI WORKFLOW
+# ==========================================
 
 def run_study_workflow(
     api_key,
@@ -126,13 +175,24 @@ def run_study_workflow(
     additional_instructions
 ):
 
-    # STEP 1: Get source material
+    if not api_key:
+        raise ValueError(
+            "Please provide your Groq API key."
+        )
 
+    # STEP 1: Get source material
     if uploaded_file:
 
-        source_text = extract_document_text(uploaded_file)
+        source_text = extract_document_text(
+            uploaded_file
+        )
 
     else:
+
+        if not topic.strip():
+            raise ValueError(
+                "Please enter a study topic."
+            )
 
         source_text = (
             f"Study topic: {topic}\n"
@@ -140,17 +200,22 @@ def run_study_workflow(
         )
 
     # STEP 2: Generate study pack
-
     study_pack = generate_study_pack(
+
         api_key=api_key,
+
         model=model,
+
         source_text=source_text,
+
         difficulty=difficulty,
+
         flashcard_count=flashcard_count,
+
         quiz_count=quiz_count,
+
         additional_instructions=additional_instructions
     )
 
-    # STEP 3: Return structured output
-
+    # STEP 3: Return final result
     return study_pack
