@@ -113,8 +113,8 @@ generate = st.button(
 
 if generate:
 
-    if not api_key:
-        st.error("Please provide your OpenAI API key.")
+    if not groq_api_key:
+        st.error("Please provide your Groq API key.")
 
     elif input_method == "Enter a Topic" and not topic.strip():
         st.warning("Please enter a study topic.")
